@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ImageUploadPage extends StatefulWidget {
   const ImageUploadPage({super.key});
@@ -86,6 +88,12 @@ class _ImageUploadPageState extends State<ImageUploadPage> {
   }
 
   Future<void> uploadImage() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null || user.isAnonymous) {
+      showMessage('Please log in before uploading.');
+      return;
+    }
     if (busy) return;
 
     final bytes = selectedBytes;
@@ -141,13 +149,38 @@ class _ImageUploadPageState extends State<ImageUploadPage> {
         throw Exception('No image URL was returned.');
       }
 
+      final publicId = data['public_id'];
+      if (publicId is! String || publicId.isEmpty) {
+        throw Exception('Cloudinary did not return an image public ID.');
+      }
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        throw Exception('The account changed during upload.');
+      }
+
+      try {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .collection('uploads')
+            .add({
+              'imageUrl': secureUrl,
+              'publicId': publicId,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+      } on FirebaseException {
+        throw Exception(
+          'The image reached Cloudinary, but its record could not be saved '
+          'in Firestore. Check the database before uploading again.',
+        );
+      }
+
       if (!mounted) return;
 
       setState(() {
         uploadedUrl = secureUrl;
       });
 
-      showMessage('Image uploaded successfully!');
+      showMessage('Image uploaded and linked to your account!');
     } catch (error) {
       if (!mounted) return;
 

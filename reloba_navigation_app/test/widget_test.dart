@@ -1,30 +1,27 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:reloba_navigation_app/main.dart';
+import 'package:reloba_navigation_app/dashboard_page.dart';
+import 'package:reloba_navigation_app/image_upload_page.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const StudentApp());
+  testWidgets('Dashboard shows the account and opens image upload', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: DashboardPage(username: 'student@example.com')),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Welcome, student@example.com!'), findsOneWidget);
+    expect(find.text('Manage Student Records'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    final uploadButton = find.text('Upload Image');
+    await tester.scrollUntilVisible(uploadButton, 200);
+    await tester.tap(uploadButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(ImageUploadPage), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(DashboardPage), findsOneWidget);
   });
 }
